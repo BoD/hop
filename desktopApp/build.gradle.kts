@@ -42,6 +42,10 @@ compose.desktop {
   application {
     mainClass = "org.jraf.hop.desktopapp.MainKt"
 
+//    aot {
+//      mode = AotMode.AotPrebuild
+//    }
+
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
       packageName = "hop"
