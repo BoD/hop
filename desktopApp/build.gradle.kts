@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -42,9 +43,9 @@ compose.desktop {
   application {
     mainClass = "org.jraf.hop.desktopapp.MainKt"
 
-//    aot {
-//      mode = AotMode.AotPrebuild
-//    }
+    buildTypes.release.aot {
+      mode = AotMode.AotPrebuild
+    }
 
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
