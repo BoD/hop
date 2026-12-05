@@ -45,6 +45,7 @@ compose.desktop {
 
     buildTypes.release.aot {
       mode = AotMode.AotPrebuild
+      logging = true
     }
 
     nativeDistributions {
@@ -80,4 +81,22 @@ tapmoc {
   java(17)
   kotlin("2.3.20")
   checkDependencies()
+}
+
+// Sign the macOS app with the local "hop-dev" certificate and install it into /Applications.
+// A stable signature lets macOS keep permissions such as Full Disk Access across rebuilds.
+val macAppPath: String = layout.buildDirectory.dir("compose/binaries/main/app/hop.app").get().asFile.absolutePath
+
+val signMacApp by tasks.registering(Exec::class) {
+  group = "distribution"
+  description = "Signs the macOS app with the hop-dev certificate"
+  dependsOn("createDistributable")
+  commandLine("codesign", "--force", "--deep", "-s", "hop-dev", macAppPath)
+}
+
+tasks.register<Exec>("installMacApp") {
+  group = "distribution"
+  description = "Signs the macOS app and installs it into /Applications, replacing any previous copy"
+  dependsOn(signMacApp)
+  commandLine("sh", "-c", "pkill -x hop; rm -rf /Applications/hop.app && ditto \"$0\" /Applications/hop.app", macAppPath)
 }
