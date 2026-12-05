@@ -1,3 +1,4 @@
+
 import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
@@ -39,6 +40,9 @@ kotlin {
   }
 }
 
+// Name of the local self-signed certificate is "Developer ID Application: hop-dev"
+val macSigningIdentity = "hop-dev"
+
 compose.desktop {
   application {
     mainClass = "org.jraf.hop.desktopapp.MainKt"
@@ -61,6 +65,16 @@ compose.desktop {
 
       macOS {
         iconFile.set(rootProject.file("etc/logo/hop.icns"))
+        bundleID = "org.jraf.hop.desktopapp"
+
+        // Sign with a local self-signed certificate named "Developer ID Application: hop-dev" (Compose adds the
+        // "Developer ID Application: " prefix to the identity). A stable signature lets macOS keep permissions
+        // such as Full Disk Access across rebuilds. Compose's default entitlements allow the JVM to run under the
+        // hardened runtime (JIT, unsigned executable memory, no library validation).
+        signing {
+          sign.set(true)
+          identity.set(macSigningIdentity)
+        }
 
         infoPlist {
           extraKeysRawXml = """
@@ -83,20 +97,25 @@ tapmoc {
   checkDependencies()
 }
 
-// Sign the macOS app with the local "hop-dev" certificate and install it into /Applications.
-// A stable signature lets macOS keep permissions such as Full Disk Access across rebuilds.
+// Install the signed macOS app into /Applications, replacing any previous copy
 val macAppPath: String = layout.buildDirectory.dir("compose/binaries/main/app/hop.app").get().asFile.absolutePath
-
-val signMacApp by tasks.registering(Exec::class) {
-  group = "distribution"
-  description = "Signs the macOS app with the hop-dev certificate"
-  dependsOn("createDistributable")
-  commandLine("codesign", "--force", "--deep", "-s", "hop-dev", macAppPath)
-}
 
 tasks.register<Exec>("installMacApp") {
   group = "distribution"
-  description = "Signs the macOS app and installs it into /Applications, replacing any previous copy"
-  dependsOn(signMacApp)
+  description = "Installs the signed macOS app into /Applications, replacing any previous copy"
+  dependsOn("createDistributable")
   commandLine("sh", "-c", "pkill -x hop; rm -rf /Applications/hop.app && ditto \"$0\" /Applications/hop.app", macAppPath)
+}
+
+// jpackage signs the app inside the .dmg but not the .dmg itself
+val signMacDmg = tasks.register<Exec>("signMacDmg") {
+  group = "distribution"
+  description = "Signs the macOS .dmg"
+  val dmgDir = layout.buildDirectory.dir("compose/binaries/main/dmg").get().asFile.absolutePath
+  commandLine("sh", "-c", "codesign --force --timestamp -s \"Developer ID Application: $1\" \"$0\"/*.dmg", dmgDir, macSigningIdentity)
+}
+
+// packageDmg is registered late by the Compose plugin, so match it lazily
+tasks.matching { it.name == "packageDmg" }.configureEach {
+  finalizedBy(signMacDmg)
 }
